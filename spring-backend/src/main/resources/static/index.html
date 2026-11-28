@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>研岸 Ashore · Admin 管理后台</title>
+<style>
+  :root {
+    --bg: #F4F2EC;
+    --surface: #FFFFFF;
+    --soft: #FAF9F5;
+    --ink: #123B33;
+    --ink2: #1D5549;
+    --primary: #2F6B5E;
+    --primary-soft: #E3F0EA;
+    --accent: #E8A13A;
+    --accent-soft: #FBEED2;
+    --coral: #B84C30;
+    --coral-soft: #FBE6DE;
+    --blue: #2C5F70;
+    --blue-soft: #E4EEF2;
+    --text: #1B1C1A;
+    --muted: #6C6B64;
+    --hint: #9A9890;
+    --border: #E8E4DA;
+    --shadow-sm: 0 2px 12px rgba(18, 59, 51, 0.05);
+    --shadow-md: 0 14px 36px rgba(18, 59, 51, 0.12);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(640px 360px at 8% -4%, rgba(47, 107, 94, 0.11), transparent 65%),
+      radial-gradient(540px 320px at 94% 4%, rgba(232, 161, 58, 0.14), transparent 65%),
+      var(--bg);
+    color: var(--text);
+  }
+
+  /* 管理员登录屏 */
+  .login-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 410px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    padding: 30px 28px 26px;
+    box-shadow: var(--shadow-md);
+    text-align: center;
+  }
+  .login-avatar {
+    width: 82px;
+    height: 82px;
+    border-radius: 24px;
+    object-fit: cover;
+    border: 3px solid #D3E6DF;
+    box-shadow: var(--shadow-sm);
+    background: #F7F6F2;
+  }
+  .login-card h1 { margin: 14px 0 4px; font-size: 20px; color: var(--ink); }
+  .login-card .sub { margin: 0 0 20px; font-size: 12.5px; color: var(--muted); }
+  .field { text-align: left; margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 13px;
+    padding: 10px 13px;
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--soft);
+    outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--primary); background: #fff; }
+  .login-tip {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--primary-soft);
+    color: var(--ink);
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+  .err-msg { color: var(--coral); font-size: 12.5px; margin: 6px 0 10px; min-height: 18px; }
+
+  /* 通用按钮 */
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 9px 16px;
+    transition: all 0.16s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--ink));
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(18, 59, 51, 0.22);
+  }
+  .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  .btn-accent {
+    background: linear-gradient(135deg, #EBA843, #DF9227);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(232, 161, 58, 0.26);
+  }
+  .btn-ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: #B8D6CC; background: #F9FCFB; }
+  .btn-sm { padding: 5px 11px; font-size: 12px; border-radius: 10px; }
+  .btn-danger { background: var(--coral-soft); color: var(--coral); }
+  .btn-danger:hover { background: #F7D3C6; }
+  .btn-soft { background: var(--primary-soft); color: var(--ink); }
+  .btn-soft:hover { background: #D1E7DF; }
+  .btn-warn { background: var(--accent-soft); color: #8A5A12; }
+
+  /* 顶部导航栏 */
+  .app-shell { display: none; }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(244, 242, 236, 0.88);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    object-fit: cover;
+    border: 2px solid #C8DFD8;
+  }
+  .brand h2 { margin: 0; font-size: 16.5px; color: var(--ink); }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* 主内容 */
+  .container { max-width: 1220px; margin: 20px auto 36px; padding: 0 20px; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 820px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+  }
+  .stat-card.hero {
+    background: linear-gradient(135deg, var(--ink), var(--ink2));
+    color: #F2F7F4;
+    border: none;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .stat-card.hero .stat-label { color: #9FC0B4; }
+  .stat-num { font-size: 32px; font-weight: 800; margin-top: 6px; color: var(--ink); }
+  .stat-card.hero .stat-num { color: #fff; }
+  .stat-num.amber { color: #C27B18; }
+  .stat-num.coral { color: var(--coral); }
+
+  /* 表格主面板 */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .toolbar {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search-input {
+    border: 1.5px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 15px;
+    font-size: 13.5px;
+    width: 240px;
+    background: var(--soft);
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--primary); background: #fff; }
+  .ftab {
+    border: 1px solid var(--border);
+    background: var(--soft);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 12.5px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .ftab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  thead th {
+    text-align: left;
+    padding: 13px 16px;
+    background: #FAF9F5;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #F0EDE5;
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: #FBFBF8; }
+  .user-cell { font-weight: 700; color: var(--ink); }
+  .sub-cell { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .b-active { background: var(--primary-soft); color: var(--ink); }
+  .b-disabled { background: var(--coral-soft); color: var(--coral); }
+  .b-admin { background: var(--accent-soft); color: #8A5A12; }
+  .b-user { background: var(--blue-soft); color: var(--blue); }
+  .ops { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* 弹窗 */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 30, 26, 0.44);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 460px;
+    background: var(--surface);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--border);
+  }
+  .modal h3 { margin: 0 0 14px; font-size: 17px; color: var(--ink); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: #fff;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 60;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- 管理员登录页 -->
+<section class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <img class="login-avatar" src="/assets/mascot_normal.png" alt="小岸" />
+    <h1>研岸 Ashore · Admin 后台</h1>
+    <p class="sub">注册用户管理 · 备考目标维护 · 账号状态管控</p>
+    <div class="field">
+      <label>管理员账号</label>
+      <input id="loginUser" placeholder="请输入管理员账号（如 admin）" />
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input id="loginPwd" type="password" placeholder="请输入管理员密码" />
+    </div>
+    <div class="err-msg" id="loginErr"></div>
+    <button class="btn btn-primary" style="width:100%;height:44px;font-size:14.5px;" onclick="doAdminLogin()">登录进入管理后台</button>
+    <div class="login-tip">初始管理员：<strong>admin</strong> / <strong>admin123</strong>（登录后可随时修改密码）</div>
+  </div>
+</section>
+
+<!-- 管理后台主界面 -->
+<div class="app-shell" id="appShell">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/assets/mascot_proud.png" alt="小岸" />
+        <div>
+          <h2>研岸 Ashore · 注册用户管理后台</h2>
+          <p id="adminWelcome">Spring Boot 业务中心 (8080) · 数据持久保存于本机 H2 数据库</p>
+        </div>
+      </div>
+      <div class="top-right">
+        <a class="btn btn-accent" id="btnOpenStudio" href="/studio/" target="_blank">🦦 小岸 AI 工作台</a>
+        <button class="btn btn-ghost" onclick="openChangeMyPwd()">🔑 修改密码</button>
+        <button class="btn btn-ghost" onclick="logoutAdmin()">退出登录</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 统计卡 -->
+    <div class="stats-grid">
+      <div class="stat-card hero">
+        <div class="stat-label">总注册用户</div>
+        <div class="stat-num" id="stTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">正常活跃账号</div>
+        <div class="stat-num" id="stActive">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已禁用账号</div>
+        <div class="stat-num coral" id="stDisabled">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">今日新注册</div>
+        <div class="stat-num amber" id="stToday">0</div>
+      </div>
+    </div>
+
+    <!-- 用户列表面板 -->
+    <section class="panel">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="search-input" id="kwInput" placeholder="搜索账号、昵称、目标院校…" oninput="loadUsers()" />
+          <button class="ftab active" onclick="setStatusFilter('ALL', this)">全部</button>
+          <button class="ftab" onclick="setStatusFilter('ACTIVE', this)">正常</button>
+          <button class="ftab" onclick="setStatusFilter('DISABLED', this)">已禁用</button>
+        </div>
+        <div class="toolbar-left">
+          <button class="btn btn-ghost" onclick="loadUsers()">刷新</button>
+          <button class="btn btn-primary" onclick="openUserModal(null)">+ 新增注册用户</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>账号 / 昵称</th>
+              <th>目标院校与专业</th>
+              <th>目标分 / 考试日</th>
+              <th>角色</th>
+              <th>状态</th>
+              <th>注册 / 最近登录</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="userTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 新增/编辑用户弹窗 -->
+<div class="modal-mask" id="userModal" onclick="if(event.target===this) closeUserModal()">
+  <div class="modal">
+    <h3 id="modalTitle">新增注册用户</h3>
+    <input type="hidden" id="editId" />
+    <div class="grid-2">
+      <div class="field">
+        <label>登录账号</label>
+        <input id="fUsername" placeholder="3~32位字母或数字" />
+      </div>
+      <div class="field">
+        <label>昵称</label>
+        <input id="fNickname" placeholder="例如：张同学" />
+      </div>
+    </div>
+    <div class="field" id="pwdFieldWrap">
+      <label>初始密码（至少 6 位）</label>
+      <input id="fPassword" type="password" placeholder="请输入初始密码" />
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>目标院校</label>
+        <input id="fSchool" placeholder="例如：清华大学" />
+      </div>
+      <div class="field">
+        <label>报考专业</label>
+        <input id="fMajor" placeholder="例如：计算机技术" />
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>目标分数</label>
+        <input id="fScore" type="number" value="385" />
+      </div>
+      <div class="field">
+        <label>考试日期</label>
+        <input id="fExamDate" value="2027-12-18" />
+      </div>
+    </div>
+    <div class="field">
+      <label>账号角色</label>
+      <select id="fRole">
+        <option value="USER">考研用户 (USER)</option>
+        <option value="ADMIN">管理员 (ADMIN)</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeUserModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveUser()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 修改当前管理员密码弹窗 -->
+<div class="modal-mask" id="myPwdModal" onclick="if(event.target===this) closeChangeMyPwd()">
+  <div class="modal" style="max-width:400px;">
+    <h3>修改管理员密码</h3>
+    <div class="field">
+      <label>当前原密码</label>
+      <input id="myOldPwd" type="password" placeholder="请输入当前密码" />
+    </div>
+    <div class="field">
+      <label>新密码（至少 6 位）</label>
+      <input id="myNewPwd" type="password" placeholder="请输入新密码" />
+    </div>
+    <div class="field">
+      <label>确认新密码</label>
+      <input id="myNewPwd2" type="password" placeholder="请再次输入新密码" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeChangeMyPwd()">取消</button>
+      <button class="btn btn-primary" onclick="submitChangeMyPwd()">确认修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 重置密码弹窗 -->
+<div class="modal-mask" id="pwdModal" onclick="if(event.target===this) closePwdModal()">
+  <div class="modal" style="max-width:380px;">
+    <h3 id="pwdModalTitle">重置用户密码</h3>
+    <input type="hidden" id="pwdUserId" />
+    <div class="field">
+      <label>新密码（至少 6 位，重置后将强制下线重新登录）</label>
+      <input id="newPwdInput" type="password" placeholder="输入新密码" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closePwdModal()">取消</button>
+      <button class="btn btn-primary" onclick="confirmResetPwd()">确定重置</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let statusFilter = 'ALL';
+let cachedUsers = [];
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+async function doAdminLogin() {
+  const username = document.getElementById('loginUser').value.trim();
+  const password = YOUR_SECRET_HERE'loginPwd').value;
+  const errEl = document.getElementById('loginErr');
+  errEl.textContent = '';
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      errEl.textContent = d.error || '登录失败';
+      return;
+    }
+    if (d.user.role !== 'ADMIN') {
+      errEl.textContent = '该账号为普通考研用户，无权进入 Admin 管理后台';
+      return;
+    }
+    localStorage.setItem('ashore_admin_token', d.token);
+    localStorage.setItem('ashore_admin_name', d.user.nickname || d.user.username);
+    enterAdmin();
+  } catch (e) {
+    errEl.textContent = '无法连接服务端：' + e.message;
+  }
+}
+
+function enterAdmin() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appShell').style.display = 'block';
+  const name = localStorage.getItem('ashore_admin_name') || '管理员';
+  document.getElementById('adminWelcome').textContent =
+    `当前登录：${name} · Spring Boot 业务中心 (8080) · 实时管理所有注册用户`;
+  loadUsers();
+}
+
+function logoutAdmin() {
+  localStorage.removeItem('ashore_admin_token');
+  localStorage.removeItem('ashore_admin_name');
+  document.getElementById('appShell').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+
+function setStatusFilter(st, btn) {
+  statusFilter = st;
+  document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadUsers();
+}
+
+function authHeaders(extra = {}) {
+  const tk = localStorage.getItem('ashore_admin_token') || '';
+  return { ...extra, 'Authorization': 'Bearer ' + tk };
+}
+
+async function adminFetch(url, options = {}) {
+  const headers = authHeaders(options.headers || {});
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 401 || res.status === 403) {
+    showToast('管理员会话已过期，请重新登录');
+    logoutAdmin();
+    throw new Error('UNAUTHORIZED');
+  }
+  return res;
+}
+
+function openChangeMyPwd() {
+  document.getElementById('myOldPwd').value = '';
+  document.getElementById('myNewPwd').value = '';
+  document.getElementById('myNewPwd2').value = '';
+  document.getElementById('myPwdModal').classList.add('show');
+}
+function closeChangeMyPwd() { document.getElementById('myPwdModal').classList.remove('show'); }
+
+async function submitChangeMyPwd() {
+  const oldPassword = YOUR_SECRET_HERE'myOldPwd').value;
+  const newPassword = YOUR_SECRET_HERE'myNewPwd').value;
+  const newPassword2 = document.getElementById('myNewPwd2').value;
+  if (!oldPassword || !newPassword) {
+    showToast('请完整填写原密码和新密码');
+    return;
+  }
+  if (newPassword !== newPassword2) {
+    showToast('两次输入的新密码不一致');
+    return;
+  }
+  try {
+    const res = await adminFetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPassword, newPassword })
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      showToast(d.error || '修改失败');
+      return;
+    }
+    closeChangeMyPwd();
+    showToast('密码已修改，请用新密码重新登录');
+    setTimeout(() => logoutAdmin(), 700);
+  } catch (e) {}
+}
+
+async function loadUsers() {
+  const kw = encodeURIComponent(document.getElementById('kwInput').value.trim());
+  try {
+    const res = await adminFetch(`/api/admin/users?keyword=${kw}&status=${statusFilter}`);
+    const d = await res.json();
+    const st = d.stats || {};
+    document.getElementById('stTotal').textContent = st.total ?? 0;
+    document.getElementById('stActive').textContent = st.active ?? 0;
+    document.getElementById('stDisabled').textContent = st.disabled ?? 0;
+    document.getElementById('stToday').textContent = st.today_new ?? 0;
+
+    cachedUsers = d.users || [];
+    renderTable();
+  } catch (e) {}
+}
+
+function renderTable() {
+  const tbody = document.getElementById('userTbody');
+  if (!cachedUsers.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--hint);padding:34px;">暂无符合条件的注册用户</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = cachedUsers.map(u => {
+    const isAdmin = u.role === 'ADMIN';
+    const isActive = u.status === 'ACTIVE';
+    const isRoot = u.username === 'admin';
+    return `<tr>
+      <td>#${u.id}</td>
+      <td>
+        <div class="user-cell">${esc(u.username)}</div>
+        <div class="sub-cell">${esc(u.nickname)}</div>
+      </td>
+      <td>
+        <div>${esc(u.targetSchool || '待填写')}</div>
+        <div class="sub-cell">${esc(u.targetMajor || '待填写')}</div>
+      </td>
+      <td>
+        <div>${u.targetScore || 0} 分</div>
+        <div class="sub-cell">${esc(u.examDate || '-')}</div>
+      </td>
+      <td><span class="badge ${isAdmin ? 'b-admin' : 'b-user'}">${isAdmin ? '管理员' : '考研用户'}</span></td>
+      <td><span class="badge ${isActive ? 'b-active' : 'b-disabled'}">${isActive ? '正常' : '已禁用'}</span></td>
+      <td>
+        <div class="sub-cell">注册：${esc(u.createdAt || '-')}</div>
+        <div class="sub-cell">登录：${esc(u.lastLoginAt || '尚未登录')}</div>
+      </td>
+      <td>
+        <div class="ops">
+          <button class="btn btn-sm btn-soft" onclick="openUserModal(${u.id})">编辑</button>
+          ${isRoot ? '' : `<button class="btn btn-sm ${isActive ? 'btn-warn' : 'btn-soft'}" onclick="toggleStatus(${u.id}, '${isActive ? 'DISABLED' : 'ACTIVE'}')">${isActive ? '禁用' : '启用'}</button>`}
+          <button class="btn btn-sm btn-ghost" onclick="openPwdModal(${u.id}, '${esc(u.username)}')">改密</button>
+          ${isRoot ? '' : `<button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id}, '${esc(u.username)}')">删除</button>`}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openUserModal(id) {
+  const isEdit = id !== null;
+  document.getElementById('modalTitle').textContent = isEdit ? '编辑用户信息' : '新增注册用户';
+  document.getElementById('editId').value = isEdit ? id : '';
+  document.getElementById('pwdFieldWrap').style.display = isEdit ? 'none' : 'block';
+  document.getElementById('fUsername').disabled = isEdit;
+
+  if (isEdit) {
+    const u = cachedUsers.find(x => x.id === id);
+    if (!u) return;
+    document.getElementById('fUsername').value = u.username;
+    document.getElementById('fNickname').value = u.nickname || '';
+    document.getElementById('fSchool').value = u.targetSchool || '';
+    document.getElementById('fMajor').value = u.targetMajor || '';
+    document.getElementById('fScore').value = u.targetScore || 380;
+    document.getElementById('fExamDate').value = u.examDate || '2027-12-18';
+    document.getElementById('fRole').value = u.role || 'USER';
+    document.getElementById('fRole').disabled = (u.username === 'admin');
+  } else {
+    document.getElementById('fUsername').value = '';
+    document.getElementById('fNickname').value = '';
+    document.getElementById('fPassword').value = '123456';
+    document.getElementById('fSchool').value = '';
+    document.getElementById('fMajor').value = '';
+    document.getElementById('fScore').value = 385;
+    document.getElementById('fExamDate').value = '2027-12-18';
+    document.getElementById('fRole').value = 'USER';
+    document.getElementById('fRole').disabled = false;
+  }
+  document.getElementById('userModal').classList.add('show');
+}
+function closeUserModal() { document.getElementById('userModal').classList.remove('show'); }
+
+async function saveUser() {
+  const id = document.getElementById('editId').value;
+  const payload = {
+    username: document.getElementById('fUsername').value.trim(),
+    nickname: document.getElementById('fNickname').value.trim(),
+    password: YOUR_SECRET_HERE'fPassword').value,
+    targetSchool: document.getElementById('fSchool').value.trim(),
+    targetMajor: document.getElementById('fMajor').value.trim(),
+    targetScore: parseInt(document.getElementById('fScore').value, 10) || 380,
+    examDate: document.getElementById('fExamDate').value.trim(),
+    role: document.getElementById('fRole').value
+  };
+  const url = id ? `/api/admin/users/${id}` : '/api/admin/users';
+  const method = id ? 'PUT' : 'POST';
+  try {
+    const res = await adminFetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      showToast(d.error || '保存失败');
+      return;
+    }
+    closeUserModal();
+    showToast(id ? '用户信息已更新' : '已新增注册用户');
+    loadUsers();
+  } catch (e) {}
+}
+
+async function toggleStatus(id, nextStatus) {
+  try {
+    const res = await adminFetch(`/api/admin/users/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus })
+    });
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || '操作失败'); return; }
+    showToast(nextStatus === 'DISABLED' ? '已禁用该账号' : '已重新启用该账号');
+    loadUsers();
+  } catch (e) {}
+}
+
+function openPwdModal(id, username) {
+  document.getElementById('pwdUserId').value = id;
+  document.getElementById('pwdModalTitle').textContent = `重置密码：${username}`;
+  document.getElementById('newPwdInput').value = '';
+  document.getElementById('pwdModal').classList.add('show');
+}
+function closePwdModal() { document.getElementById('pwdModal').classList.remove('show'); }
+
+async function confirmResetPwd() {
+  const id = document.getElementById('pwdUserId').value;
+  const password = YOUR_SECRET_HERE'newPwdInput').value;
+  try {
+    const res = await adminFetch(`/api/admin/users/${id}/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || '重置失败'); return; }
+    closePwdModal();
+    showToast('密码已重置');
+  } catch (e) {}
+}
+
+async function deleteUser(id, username) {
+  if (!confirm(`确定永久删除注册用户「${username}」吗？`)) return;
+  try {
+    const res = await adminFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || '删除失败'); return; }
+    showToast(`已删除用户 ${username}`);
+    loadUsers();
+  } catch (e) {}
+}
+
+document.getElementById('loginPwd').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doAdminLogin();
+});
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// 本地直连 8080 端口开发时跳本地 8001，公网部署（Nginx 代理）跳同源 /studio/
+(function adaptStudioLink() {
+  const link = document.getElementById('btnOpenStudio');
+  if (!link) return;
+  const isLocalDirect = (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port === '8080';
+  link.href = isLocalDirect ? 'http://127.0.0.1:8001/' : '/studio/';
+})();
+
+// 若之前已登录管理员且 token 仍有效，直接进入
+(async function checkSession() {
+  const tk = localStorage.getItem('ashore_admin_token');
+  if (!tk) return;
+  try {
+    const res = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + tk } });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.user && d.user.role === 'ADMIN') {
+        enterAdmin();
+      }
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

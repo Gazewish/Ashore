@@ -1,0 +1,19 @@
+server:
+  address: 0.0.0.0
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/ashore_server;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+ashore:
+  python-ai:
+    base-url: ${PYTHON_AI_URL:http://127.0.0.1:8001}
+  data-dir: ${ASHORE_DATA_DIR:./data}
