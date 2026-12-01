@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 开发联调模式：允许访问本机 / 模拟器 / 局域网后端 HTTP 接口 -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

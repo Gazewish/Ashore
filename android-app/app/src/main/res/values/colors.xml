@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- 品牌主色：墨绿 -->
+    <color name="brand_primary">#2F6B5E</color>
+    <color name="brand_primary_dark">#1F4A41</color>
+    <!-- 强调色：暖橙，用于印章、徽章、强调数字 -->
+    <color name="brand_accent">#E8A13A</color>
+    <!-- 选中态容器色，覆盖 Material3 默认的紫色 -->
+    <color name="brand_soft">#C8DFD8</color>
+    <color name="on_brand_soft">#0F4A41</color>
+
+    <color name="bg_page">#F7F6F2</color>
+    <color name="bg_card">#FFFFFF</color>
+
+    <color name="text_primary">#1C1C1A</color>
+    <color name="text_secondary">#57564F</color>
+    <color name="text_hint">#6E6C64</color>
+    <color name="divider">#E6E4DC</color>
+
+    <!-- 热力图四档 -->
+    <color name="heat_0">#EDEBE4</color>
+    <color name="heat_1">#C8DFD8</color>
+    <color name="heat_2">#7FB4A6</color>
+    <color name="heat_3">#2F6B5E</color>
+
+    <!-- 深色主视觉 -->
+    <color name="ink">#123B33</color>
+    <color name="ink_soft">#1F5B4C</color>
+    <color name="on_ink">#F2F7F4</color>
+    <color name="on_ink_dim">#CBE4DB</color>
+
+    <!-- 指标色块 -->
+    <color name="tile_green">#E3F0EA</color>
+    <color name="tile_amber">#FBEED2</color>
+    <color name="tile_coral">#FBE6DE</color>
+    <color name="tile_blue">#E4EEF2</color>
+    <color name="on_tile_green">#123B33</color>
+    <color name="on_tile_amber">#8A5A12</color>
+    <color name="on_tile_coral">#A8472A</color>
+    <color name="on_tile_blue">#2C5F70</color>
+</resources>

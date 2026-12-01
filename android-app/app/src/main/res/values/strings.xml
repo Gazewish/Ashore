@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">研岸</string>
+
+    <string name="tab_home">首页</string>
+    <string name="tab_checkin">签到</string>
+    <string name="tab_focus">专注</string>
+    <string name="tab_stats">统计</string>
+    <string name="tab_mine">我的</string>
+</resources>
