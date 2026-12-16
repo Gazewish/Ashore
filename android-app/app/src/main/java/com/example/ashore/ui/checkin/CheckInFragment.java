@@ -438,6 +438,7 @@ public class CheckInFragment extends Fragment {
 
         if (checkinDao.insert(item)) {
             new com.example.ashore.logic.MascotCompanion(requireContext()).earnShells(15);
+            new com.example.ashore.logic.DogCompanionManager(requireContext()).onCheckinSuccess(item.streakDays, null);
             String badge = badgeDao.unlockByStreak(item.streakDays);
             refresh();
             playStamp();

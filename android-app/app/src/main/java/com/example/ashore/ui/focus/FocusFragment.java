@@ -303,6 +303,8 @@ public class FocusFragment extends Fragment {
         lastNotifySec = -1L;
         com.example.ashore.service.FocusTimerService.update(
                 requireContext(), subject, DateUtil.formatMinSec(totalSec * 1000L), false);
+        new com.example.ashore.logic.DogCompanionManager(requireContext())
+                .onFocusStart(subject, totalSec / 60, null);
         handler.post(ticker);
     }
 
@@ -378,6 +380,8 @@ public class FocusFragment extends Fragment {
         String unlockedBadge = badgeDao.unlockByFocusMinutes(sessionDao.totalFocusMinutes());
         int earnedShells = usedSec >= 60 ? (10 + (usedSec / 600) * 2) : 3;
         new com.example.ashore.logic.MascotCompanion(requireContext()).earnShells(earnedShells);
+        new com.example.ashore.logic.DogCompanionManager(requireContext())
+                .onFocusFinish(completed, Math.max(1, usedSec / 60), null);
 
         ring.setProgress(completed ? 1f : usedSec / (float) totalSec);
         ring.setTimeText(DateUtil.formatMinSec(usedSec * 1000L));

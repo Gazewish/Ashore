@@ -68,6 +68,18 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_ai_speaker"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="🔊 喇叭"
+            android:textColor="@color/brand_accent"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_ai_clear"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
@@ -129,6 +141,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_quick_briefing"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:text="📢 报倒计时与便签"
+                android:textSize="12sp" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_quick_diagnose"

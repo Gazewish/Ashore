@@ -59,7 +59,14 @@ public class HomeFragment extends Fragment {
     private TextView tvMascotEquip;
     private TextView btnMascotRoom;
     private com.example.ashore.logic.MascotCompanion companion;
+    private com.example.ashore.logic.DogCompanionManager dogManager;
+    private com.example.ashore.logic.DogSpeakerBridge dogSpeaker;
+    private TextView tvHomeDogStatus;
+    private TextView tvHomeDogBrief;
+    private TextView tvHomeDogFeedback;
+    private EditText etHomeDogCmd;
     private int currentMascotState = MascotStateMachine.STATE_NORMAL;
+    private int lastSyncedDogState = -1;
     private int currentStreakDays = 0;
     private TextView tvWorkState;
     private TextView tvWorkClock;
@@ -192,6 +199,41 @@ public class HomeFragment extends Fragment {
         taskDao = new TaskDao(requireContext());
         studyBookDao = new com.example.ashore.db.StudyBookDao(requireContext());
         companion = new com.example.ashore.logic.MascotCompanion(requireContext());
+        dogManager = new com.example.ashore.logic.DogCompanionManager(requireContext());
+        dogSpeaker = new com.example.ashore.logic.DogSpeakerBridge(requireContext());
+
+        tvHomeDogStatus = view.findViewById(R.id.tv_home_dog_status);
+        tvHomeDogBrief = view.findViewById(R.id.tv_home_dog_brief);
+        tvHomeDogFeedback = view.findViewById(R.id.tv_home_dog_feedback);
+        etHomeDogCmd = view.findViewById(R.id.et_home_dog_cmd);
+
+        setupDogQuickCommands(view.findViewById(R.id.ll_dog_quick_cmds));
+        View btnExec = view.findViewById(R.id.btn_home_dog_exec);
+        if (btnExec != null) {
+            btnExec.setOnClickListener(v -> executeHomeDogCommand());
+        }
+        if (etHomeDogCmd != null) {
+            etHomeDogCmd.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                    executeHomeDogCommand();
+                    return true;
+                }
+                return false;
+            });
+        }
+        View btnAskAi = view.findViewById(R.id.btn_home_ask_ai);
+        if (btnAskAi != null) {
+            btnAskAi.setOnClickListener(v -> openAiAssistant());
+        }
+        View btnDogHub = view.findViewById(R.id.btn_home_dog_hub);
+        if (btnDogHub != null) {
+            btnDogHub.setOnClickListener(v -> startActivity(new android.content.Intent(
+                    requireContext(), com.example.ashore.ui.dog.DogLinkActivity.class)));
+        }
+        if (tvHomeDogStatus != null) {
+            tvHomeDogStatus.setOnClickListener(v -> startActivity(new android.content.Intent(
+                    requireContext(), com.example.ashore.ui.dog.DogLinkActivity.class)));
+        }
 
         btnWork.setOnClickListener(v -> toggleWork());
         btnCoffee.setOnClickListener(v -> addMetric(MetricDao.TYPE_COFFEE, 1, "咖啡 +1"));
@@ -199,8 +241,7 @@ public class HomeFragment extends Fragment {
         btnStand.setOnClickListener(v -> addMetric(MetricDao.TYPE_STAND, 1, "起身 +1"));
         btnAddTask.setOnClickListener(v -> showAddTaskDialog());
         view.findViewById(R.id.btn_add_book).setOnClickListener(v -> showBookDialog(null));
-        ivMascot.setOnClickListener(v -> openAiAssistant());
-        view.findViewById(R.id.card_mascot).setOnClickListener(v -> openAiAssistant());
+        ivMascot.setOnClickListener(v -> triggerPatDog());
         view.findViewById(R.id.card_vocab_arena).setOnClickListener(v ->
                 startActivity(new android.content.Intent(requireContext(),
                         com.example.ashore.ui.tools.VocabArenaActivity.class)));
@@ -225,12 +266,29 @@ public class HomeFragment extends Fragment {
         refresh();
     }
 
-    /** 心情打卡：1 还行 / 2 一般 / 3 有点难 */
+    /** 心情打卡：1 还行/开心 / 2 一般 / 3 有点难 —— 点完小狗立刻摇尾巴或安慰反馈 */
     private void setMood(int level) {
         metricDao.set(DateUtil.today(), MetricDao.TYPE_MOOD, level);
         refresh();
-        String[] names = {"", "还行", "一般", "有点难"};
-        Toast.makeText(requireContext(), "已记录：" + names[level], Toast.LENGTH_SHORT).show();
+        String[] names = {"", "开心/还行", "一般", "有点难"};
+        if (dogManager != null) {
+            String reply = dogManager.onMoodSelected(level, (ok, msg) -> {
+                if (isAdded() && tvHomeDogFeedback != null) {
+                    tvHomeDogFeedback.setText("🐾 " + msg);
+                }
+            });
+            String animKey = level == 1 ? "wag_tail" : (level == 3 ? "wiggle" : "sit");
+            animateDogAction(animKey);
+            tvMascotText.setText(reply);
+            if (dogSpeaker != null) {
+                dogSpeaker.speak(reply, st -> {
+                    if (isAdded() && tvHomeDogFeedback != null) {
+                        tvHomeDogFeedback.setText("🐾 心情反馈：" + names[level] + " · " + st);
+                    }
+                });
+            }
+        }
+        Toast.makeText(requireContext(), "已记录心情「" + names[level] + "」，小岸已同步反应！", Toast.LENGTH_SHORT).show();
     }
 
     /** 今日目标可调，存 SharedPreferences */
@@ -318,6 +376,10 @@ public class HomeFragment extends Fragment {
         if (breathing != null) {
             breathing.cancel();
             breathing = null;
+        }
+        if (dogSpeaker != null) {
+            dogSpeaker.release();
+            dogSpeaker = null;
         }
         super.onDestroyView();
     }
@@ -453,6 +515,19 @@ public class HomeFragment extends Fragment {
                 ? contextual
                 : MascotStateMachine.textOf(state, streak));
         updateMascotMeta();
+        if (dogManager != null) {
+            if (tvHomeDogStatus != null) {
+                tvHomeDogStatus.setText(dogManager.getConnectionBadge());
+            }
+            if (tvHomeDogBrief != null) {
+                com.example.ashore.logic.DogCompanionManager.StudyBriefing b = dogManager.buildStudyBriefing();
+                tvHomeDogBrief.setText(b.compactBadge);
+            }
+            if (lastSyncedDogState != -1 && lastSyncedDogState != state) {
+                dogManager.onMascotStateSync(state, null);
+            }
+            lastSyncedDogState = state;
+        }
 
         // 每日一句
         String category = QuotePicker.categoryFor(focusMin, streak, coffee);
@@ -525,6 +600,19 @@ public class HomeFragment extends Fragment {
             cb.setChecked(t.done);
             cb.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 taskDao.setDone(t.id, isChecked);
+                if (isChecked && dogManager != null) {
+                    animateDogAction("jump_forward");
+                    String cheer = "太棒啦！完成了「" + t.content + "」，小岸给你摇尾巴点赞！";
+                    tvMascotText.setText(cheer);
+                    dogManager.onTaskCompleted(t.content, (ok, msg) -> {
+                        if (isAdded() && tvHomeDogFeedback != null) {
+                            tvHomeDogFeedback.setText("🐾 " + msg);
+                        }
+                    });
+                    if (dogSpeaker != null) {
+                        dogSpeaker.speak(cheer, null);
+                    }
+                }
                 refresh();
                 new com.example.ashore.logic.AuthClient(requireContext()).syncStudySnapshotAsync(null);
             });
@@ -625,6 +713,157 @@ public class HomeFragment extends Fragment {
         }
         startActivity(new android.content.Intent(
                 requireContext(), com.example.ashore.ui.ai.AiAssistantActivity.class));
+    }
+
+    private void triggerHomeBriefing() {
+        if (dogManager == null) return;
+        animateDogAction("greet");
+        com.example.ashore.logic.DogCompanionManager.StudyBriefing b = dogManager.buildStudyBriefing();
+        tvMascotText.setText(b.spokenScript);
+        if (dogSpeaker != null) {
+            dogSpeaker.speak(b.spokenScript, st -> {
+                if (isAdded() && tvHomeDogFeedback != null) {
+                    tvHomeDogFeedback.setText("🐾 倒计时与便签播报 · " + st);
+                }
+            });
+        }
+        dogManager.onStudyBriefingTrigger(b, (ok, msg) -> {
+            if (!isAdded()) return;
+            if (tvHomeDogFeedback != null) tvHomeDogFeedback.setText("🐾 " + msg);
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("🐾 小岸考研播报（还剩 " + b.daysLeft + " 天）")
+                    .setMessage(b.spokenScript + "\n\n[" + msg + "]")
+                    .setPositiveButton("收到，去学！", null)
+                    .setNeutralButton("连接与定时提醒", (d, w) -> startActivity(new android.content.Intent(
+                            requireContext(), com.example.ashore.ui.dog.DogLinkActivity.class)))
+                    .show();
+        });
+    }
+
+    private void triggerPatDog() {
+        if (dogManager == null) return;
+        int earned = companion.patToday();
+        if (earned > 0) {
+            updateMascotMeta();
+        }
+        animateDogAction("wag_tail");
+        String reply = earned > 0
+                ? "汪汪！摸摸头好舒服，送你 +" + earned + " 贝壳，今天一起加油上岸！"
+                : "嘿嘿被摸摸头啦！小岸尾巴摇成小风扇～";
+        tvMascotText.setText(reply);
+        if (dogSpeaker != null) {
+            dogSpeaker.speak(reply, st -> {
+                if (isAdded() && tvHomeDogFeedback != null) {
+                    tvHomeDogFeedback.setText("🐾 摸摸摇尾巴 · " + st);
+                }
+            });
+        }
+        dogManager.onPatDog((ok, msg) -> {
+            if (!isAdded()) return;
+            if (tvHomeDogFeedback != null) tvHomeDogFeedback.setText("🐾 " + msg);
+            String tip = (earned > 0 ? "摸摸小岸贝壳 +" + earned + " · " : "") + msg;
+            Toast.makeText(requireContext(), tip, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void setupDogQuickCommands(@Nullable LinearLayout container) {
+        if (container == null) return;
+        container.removeAllViews();
+        String[][] pills = {
+                {"📢 报倒计时/便签", "报倒计时与未完成便签"},
+                {"🐾 摇尾巴", "摇尾巴"},
+                {"👋 打招呼", "打招呼"},
+                {"📖 趴下陪学", "趴下陪学"},
+                {"🧘 伸懒腰", "伸懒腰"},
+                {"🎉 向前跳", "向前跳"},
+                {"✨ 呼吸灯", "开启呼吸灯"},
+                {"🔋 查电量", "查电量"}
+        };
+        float d = getResources().getDisplayMetrics().density;
+        for (String[] p : pills) {
+            TextView tv = new TextView(requireContext());
+            tv.setText(p[0]);
+            tv.setTextSize(12f);
+            tv.setTextColor(requireContext().getColor(R.color.on_tile_green));
+            tv.setBackgroundResource(R.drawable.bg_tile_green);
+            tv.setPadding(Math.round(11 * d), Math.round(6 * d), Math.round(11 * d), Math.round(6 * d));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(Math.round(7 * d));
+            tv.setLayoutParams(lp);
+            tv.setOnClickListener(v -> runDirectDogCommand(p[1]));
+            container.addView(tv);
+        }
+    }
+
+    private void executeHomeDogCommand() {
+        if (etHomeDogCmd == null) return;
+        String input = etHomeDogCmd.getText() == null ? "" : etHomeDogCmd.getText().toString().trim();
+        if (input.isEmpty()) {
+            triggerHomeBriefing();
+            return;
+        }
+        etHomeDogCmd.setText("");
+        runDirectDogCommand(input);
+    }
+
+    private void runDirectDogCommand(String input) {
+        com.example.ashore.logic.DogCompanionManager.DirectCommand cmd =
+                com.example.ashore.logic.DogCompanionManager.parseDirectCommand(input);
+        if (cmd == null) {
+            // 非直接动作指令 → 跳进「小岸 AI 提问与分析页」并自动发送 + 喇叭回复！
+            android.content.Intent it = new android.content.Intent(
+                    requireContext(), com.example.ashore.ui.ai.AiAssistantActivity.class);
+            it.putExtra(com.example.ashore.ui.ai.AiAssistantActivity.EXTRA_AUTO_PROMPT, input);
+            startActivity(it);
+            return;
+        }
+        if (cmd.isBriefing) {
+            triggerHomeBriefing();
+            return;
+        }
+        if (cmd.isBatteryToggle) {
+            animateDogAction("greet");
+            tvMascotText.setText(cmd.replySpeech);
+            dogManager.toggleBatteryDisplay((ok, msg) -> {
+                if (isAdded() && tvHomeDogFeedback != null) tvHomeDogFeedback.setText("🐾 " + msg);
+            });
+            if (dogSpeaker != null) dogSpeaker.speak(cmd.replySpeech, null);
+            return;
+        }
+        animateDogAction(cmd.actionKey);
+        tvMascotText.setText(cmd.replySpeech);
+        dogManager.sendEvent("direct_cmd", cmd.actionKey, cmd.ledMode, cmd.replySpeech, (ok, msg) -> {
+            if (isAdded() && tvHomeDogFeedback != null) {
+                tvHomeDogFeedback.setText("🐾 " + cmd.uiFeedback + " · " + msg);
+            }
+        });
+        if (dogSpeaker != null) {
+            dogSpeaker.speak(cmd.replySpeech, st -> {
+                if (isAdded() && tvHomeDogFeedback != null) {
+                    tvHomeDogFeedback.setText("🐾 " + cmd.uiFeedback + " · " + st);
+                }
+            });
+        }
+    }
+
+    /** 首页机械小狗动作视觉动画，让每个按钮/指令都有直观反馈 */
+    private void animateDogAction(String actionKey) {
+        if (ivMascot == null) return;
+        if ("wag_tail".equals(actionKey) || "wiggle".equals(actionKey)) {
+            android.animation.ObjectAnimator.ofFloat(ivMascot, "rotation", 0f, -10f, 10f, -8f, 8f, 0f)
+                    .setDuration(550L).start();
+        } else if ("jump_forward".equals(actionKey) || "jump_backward".equals(actionKey)) {
+            float d = getResources().getDisplayMetrics().density;
+            android.animation.ObjectAnimator.ofFloat(ivMascot, "translationY", 0f, -22f * d, 0f, -12f * d, 0f)
+                    .setDuration(520L).start();
+        } else if ("stretch".equals(actionKey) || "leg_stretch".equals(actionKey)) {
+            android.animation.ObjectAnimator.ofFloat(ivMascot, "scaleX", 1f, 1.14f, 0.96f, 1f)
+                    .setDuration(520L).start();
+        } else {
+            ivMascot.animate().scaleX(1.08f).scaleY(1.08f).setDuration(130L).withEndAction(() ->
+                    ivMascot.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()).start();
+        }
     }
 
     private void renderBooks() {
@@ -936,8 +1175,22 @@ public class HomeFragment extends Fragment {
     }
 
     private void addMetric(String type, int delta, String hint) {
-        metricDao.add(DateUtil.today(), type, delta);
+        String today = DateUtil.today();
+        metricDao.add(today, type, delta);
+        int newTotal = metricDao.get(today, type);
         refresh();
+        if (dogManager != null) {
+            String reply = dogManager.onMetricAction(type, newTotal, (ok, msg) -> {
+                if (isAdded() && tvHomeDogFeedback != null) {
+                    tvHomeDogFeedback.setText("🐾 " + msg);
+                }
+            });
+            if (!reply.isEmpty()) {
+                animateDogAction("stand".equals(type) ? "stretch" : "wag_tail");
+                tvMascotText.setText(reply);
+                if (dogSpeaker != null) dogSpeaker.speak(reply, null);
+            }
+        }
         Toast.makeText(requireContext(), hint, Toast.LENGTH_SHORT).show();
     }
 
@@ -950,6 +1203,14 @@ public class HomeFragment extends Fragment {
             activeSessionId = -1L;
             activeStartTime = null;
             stopTicker();
+            if (dogManager != null) {
+                String reply = dogManager.onWorkToggle(false, Math.max(1, seconds / 60), (ok, msg) -> {
+                    if (isAdded() && tvHomeDogFeedback != null) tvHomeDogFeedback.setText("🐾 " + msg);
+                });
+                animateDogAction("stretch");
+                tvMascotText.setText(reply);
+                if (dogSpeaker != null) dogSpeaker.speak(reply, null);
+            }
             Toast.makeText(requireContext(),
                     "本次工作 " + DateUtil.formatClock(seconds * 1000L), Toast.LENGTH_SHORT).show();
             refresh();
@@ -960,6 +1221,14 @@ public class HomeFragment extends Fragment {
                 activeSessionId = id;
                 activeStartTime = now;
                 startTicker();
+                if (dogManager != null) {
+                    String reply = dogManager.onWorkToggle(true, 0, (ok, msg) -> {
+                        if (isAdded() && tvHomeDogFeedback != null) tvHomeDogFeedback.setText("🐾 " + msg);
+                    });
+                    animateDogAction("lie_down");
+                    tvMascotText.setText(reply);
+                    if (dogSpeaker != null) dogSpeaker.speak(reply, null);
+                }
                 refresh();
             }
         }

@@ -53,6 +53,16 @@
             android:theme="@style/Theme.Ashore"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.dog.DogLinkActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Ashore"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".service.DogReminderReceiver"
+            android:exported="false" />
+
         <service
             android:name=".service.FocusTimerService"
             android:exported="false"

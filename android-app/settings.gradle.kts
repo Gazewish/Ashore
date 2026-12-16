@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Ashore"
+rootProject.name = "AshoreDog"
 include(":app")
  

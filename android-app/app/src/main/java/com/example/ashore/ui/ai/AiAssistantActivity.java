@@ -36,7 +36,10 @@ import java.util.List;
  */
 public class AiAssistantActivity extends AppCompatActivity {
 
+    public static final String EXTRA_AUTO_PROMPT = "extra_auto_prompt";
+
     private TextView tvAiMode;
+    private MaterialButton btnSpeaker;
     private ScrollView scrollChat;
     private LinearLayout llMessages;
     private EditText etInput;
@@ -45,6 +48,8 @@ public class AiAssistantActivity extends AppCompatActivity {
     private ChatDao chatDao;
     private TaskDao taskDao;
     private AiCoachClient aiClient;
+    private com.example.ashore.logic.DogCompanionManager dogManager;
+    private com.example.ashore.logic.DogSpeakerBridge dogSpeaker;
     private boolean requesting = false;
     private View thinkingBubble;
 
@@ -54,6 +59,7 @@ public class AiAssistantActivity extends AppCompatActivity {
         setContentView(R.layout.activity_ai_assistant);
 
         tvAiMode = findViewById(R.id.tv_ai_mode);
+        btnSpeaker = findViewById(R.id.btn_ai_speaker);
         scrollChat = findViewById(R.id.scroll_chat);
         llMessages = findViewById(R.id.ll_chat_messages);
         etInput = findViewById(R.id.et_chat_input);
@@ -62,12 +68,28 @@ public class AiAssistantActivity extends AppCompatActivity {
         chatDao = new ChatDao(this);
         taskDao = new TaskDao(this);
         aiClient = new AiCoachClient(this);
+        dogManager = new com.example.ashore.logic.DogCompanionManager(this);
+        dogSpeaker = new com.example.ashore.logic.DogSpeakerBridge(this);
 
         findViewById(R.id.btn_ai_back).setOnClickListener(v -> finish());
         findViewById(R.id.btn_ai_config).setOnClickListener(v -> showConfigDialog());
         findViewById(R.id.btn_ai_clear).setOnClickListener(v -> confirmClear());
+        if (btnSpeaker != null) {
+            updateSpeakerButton();
+            btnSpeaker.setOnClickListener(v -> {
+                boolean next = !dogManager.isTtsEnabled();
+                dogManager.setTtsEnabled(next);
+                if (!next) dogSpeaker.stop();
+                updateSpeakerButton();
+                Toast.makeText(this, next ? "已开启小狗喇叭自动回复" : "已静音小狗喇叭", Toast.LENGTH_SHORT).show();
+            });
+        }
         btnSend.setOnClickListener(v -> sendCurrentInput());
 
+        View chipBrief = findViewById(R.id.chip_quick_briefing);
+        if (chipBrief != null) {
+            chipBrief.setOnClickListener(v -> sendPrompt("报一下考研倒计时和未完成便签"));
+        }
         findViewById(R.id.chip_quick_diagnose).setOnClickListener(v ->
                 sendPrompt("结合我最近的专注时长和模考记录，帮我诊断一下偏科和复习进度。"));
         findViewById(R.id.chip_quick_plan).setOnClickListener(v ->
@@ -87,6 +109,24 @@ public class AiAssistantActivity extends AppCompatActivity {
 
         updateModeLabel();
         loadHistoryOrWelcome();
+
+        String autoPrompt = getIntent().getStringExtra(EXTRA_AUTO_PROMPT);
+        if (autoPrompt != null && !autoPrompt.trim().isEmpty()) {
+            sendPrompt(autoPrompt.trim());
+        }
+    }
+
+    private void updateSpeakerButton() {
+        if (btnSpeaker == null) return;
+        btnSpeaker.setText(dogManager.isTtsEnabled() ? "🔊 喇叭开" : "🔇 静音");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (dogSpeaker != null) {
+            dogSpeaker.release();
+        }
+        super.onDestroy();
     }
 
     private void updateModeLabel() {
@@ -103,7 +143,7 @@ public class AiAssistantActivity extends AppCompatActivity {
         llMessages.removeAllViews();
         List<ChatMessage> history = chatDao.listRecent(40);
         if (history.isEmpty()) {
-            String welcome = "嗨，我是小岸！我已经同步了你的倒计时、各科专注时长、模考成绩和艾宾浩斯复习进度。\n\n"
+            String welcome = "汪！我是你的桌面机械小狗「小岸」！我已经同步了你的考研倒计时、未完成待办、备忘便签、各科专注时长和艾宾浩斯复习进度。\n\n"
                     + "你可以直接点下方快捷指令让我帮你「诊断偏科」或「排明日计划」，也可以在右上角「配置 AI」接入 DeepSeek / 通义千问等大模型直接问真题、改英语作文。";
             chatDao.insert(ChatMessage.ROLE_ASSISTANT, welcome);
             history = chatDao.listRecent(40);
@@ -129,9 +169,32 @@ public class AiAssistantActivity extends AppCompatActivity {
         List<ChatMessage> history = chatDao.listRecent(12);
         chatDao.insert(ChatMessage.ROLE_USER, text);
         appendBubble(ChatMessage.ROLE_USER, text);
-        showThinking(true);
         scrollToBottom();
 
+        // 优先识别直接小狗指令（摇尾巴/坐下/前进/开灯/报倒计时与未完成便签等）
+        com.example.ashore.logic.DogCompanionManager.DirectCommand cmd =
+                com.example.ashore.logic.DogCompanionManager.parseDirectCommand(text);
+        if (cmd != null) {
+            String reply;
+            if (cmd.isBriefing) {
+                com.example.ashore.logic.DogCompanionManager.StudyBriefing b = dogManager.buildStudyBriefing();
+                reply = b.spokenScript;
+                dogManager.onStudyBriefingTrigger(b, null);
+            } else if (cmd.isBatteryToggle) {
+                reply = cmd.replySpeech;
+                dogManager.toggleBatteryDisplay(null);
+            } else {
+                reply = cmd.replySpeech;
+                dogManager.sendEvent("ai_cmd", cmd.actionKey, cmd.ledMode, reply, null);
+            }
+            chatDao.insert(ChatMessage.ROLE_ASSISTANT, reply);
+            appendBubble(ChatMessage.ROLE_ASSISTANT, reply);
+            scrollToBottom();
+            dogSpeaker.speak(reply, st -> tvAiMode.setText(st));
+            return;
+        }
+
+        showThinking(true);
         requesting = true;
         btnSend.setEnabled(false);
 
@@ -142,6 +205,12 @@ public class AiAssistantActivity extends AppCompatActivity {
             chatDao.insert(ChatMessage.ROLE_ASSISTANT, reply);
             appendBubble(ChatMessage.ROLE_ASSISTANT, reply);
             scrollToBottom();
+
+            // 提问或备考分析完成后：自动匹配情绪动作 + 自动通过小狗喇叭回复！
+            String action = com.example.ashore.logic.DogCompanionManager.matchActionForAiReply(text, reply);
+            String led = "wiggle".equals(action) ? "breathe_on" : "";
+            dogManager.sendEvent("ai_reply", action, led, reply, null);
+            dogSpeaker.speak(reply, st -> tvAiMode.setText(st));
         }));
     }
 
@@ -193,7 +262,18 @@ public class AiAssistantActivity extends AppCompatActivity {
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, dp(8), 0, 0);
 
+            TextView btnSpeak = makeActionChip("🔊 喇叭播报");
+            btnSpeak.setOnClickListener(v -> {
+                String act = com.example.ashore.logic.DogCompanionManager.matchActionForAiReply("", content);
+                dogManager.sendEvent("ai_replay", act, "", content, null);
+                dogSpeaker.speak(content, st -> tvAiMode.setText(st));
+            });
+            actions.addView(btnSpeak);
+
             TextView btnCopy = makeActionChip("复制");
+            LinearLayout.LayoutParams lpCopy = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lpCopy.leftMargin = dp(8);
             btnCopy.setOnClickListener(v -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
@@ -201,7 +281,7 @@ public class AiAssistantActivity extends AppCompatActivity {
                     Toast.makeText(this, "已复制回答", Toast.LENGTH_SHORT).show();
                 }
             });
-            actions.addView(btnCopy);
+            actions.addView(btnCopy, lpCopy);
 
             if (!extracted.isEmpty()) {
                 TextView btnImport = makeActionChip("+ 导入今日任务(" + extracted.size() + ")");
